@@ -638,6 +638,11 @@ a:focus-visible, button:focus-visible, input:focus-visible, select:focus-visible
 
 .footer-support { display: grid; justify-items: center; gap: 0.5rem; color: var(--color-gray); font-size: 0.8125rem; }
 .footer-support img { width: 150px; max-width: 100%; height: auto; }
+/* 지원처마다 따로 묶어 하나의 지원으로 읽히지 않게 한다 */
+.footer-support + .footer-support { margin-top: 1.5rem; padding-top: 1.5rem; border-top: var(--hairline); }
+/* ElevenLabs 브랜드 지침: 로고 높이(약 19.5px)만큼 사방을 비운다. 위아래는 gap .5rem + padding .75rem = 20px */
+.footer-support-link { position: relative; display: block; padding-block: .75rem; }
+.footer-support-link img { display: block; margin-inline: auto; }
 
 .footer-menu a {
     font-size: var(--fs-caption);

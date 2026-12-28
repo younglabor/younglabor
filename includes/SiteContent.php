@@ -42,6 +42,14 @@ function siteSupportPartners(): array
         'name' => '아름다운재단',
         'relationship' => '지원',
         'program' => '공익단체 인큐베이팅 지원사업',
+    ], [
+        'name' => 'ElevenLabs Impact Program',
+        'relationship' => '지원',
+        'program' => 'ElevenLabs Impact Program · AI 음성 도구 지원',
+        'url' => 'https://elevenlabs.io/impact-program',
+        'logo' => 'assets/images/elevenlabs-logo-black.svg',
+        'logo_width' => 694,
+        'logo_height' => 90,
     ]];
 }
 

@@ -23,7 +23,11 @@
                     <?php foreach (siteSupportPartners() as $partner): ?>
                         <div class="footer-support">
                             <span><?php echo htmlspecialchars($partner['relationship'], ENT_QUOTES, 'UTF-8'); ?></span>
+                            <?php if (isset($partner['url'], $partner['logo'])): ?>
+                            <a class="footer-support-link" href="<?php echo publicEscape($partner['url']); ?>" target="_blank" rel="noopener noreferrer"><img src="<?php echo publicEscape(assetUrl($partner['logo'])); ?>" width="<?php echo (int)$partner['logo_width']; ?>" height="<?php echo (int)$partner['logo_height']; ?>" loading="lazy" decoding="async" alt="<?php echo publicEscape($partner['name']); ?>"><span class="sr-only"> (새 탭)</span></a>
+                            <?php else: ?>
                             <img src="<?php echo url('assets/images/beautiful-foundation-ci.png'); ?>" width="524" height="126" loading="lazy" decoding="async" alt="아름다운재단">
+                            <?php endif; ?>
                             <span><?php echo htmlspecialchars($partner['program'], ENT_QUOTES, 'UTF-8'); ?></span>
                         </div>
                     <?php endforeach; ?>
