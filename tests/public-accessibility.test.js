@@ -31,9 +31,9 @@ if (expectedClubState && !['open', 'closed'].includes(expectedClubState)) {
             assert.doesNotMatch(html, /<iframe\b/i, 'club page must not embed the application form');
             assert.match(html, /class="sponsor-box">[\s\S]*?alt="아름다운재단"[\s\S]*?지원으로 진행됩니다\./, 'club page must credit the foundation with its logo');
             assert.equal(html.match(/class="club-status">([^<]+)</)?.[1], '2027년 모집', 'club must show the 2027 recruitment');
-            const open = html.includes('href="https://zealot-survey.vercel.app/RJXag60aMfMT"');
+            const open = html.includes('href="https://zealot-survey.vercel.app/8x5klrQj6Qw8"');
             if (open) {
-                assert.ok(html.includes('href="https://zealot-survey.vercel.app/RJXag60aMfMT"'), 'open club page must link the exact application form');
+                assert.ok(html.includes('href="https://zealot-survey.vercel.app/8x5klrQj6Qw8"'), 'open club page must link the exact application form');
                 assert.match(html, />\s*zealot-survey\.vercel\.app\s*</, 'open club page must show the form domain as visible text');
                 assert.ok(html.includes('외부 서비스로 이동'), 'open club page must announce the external link');
             } else {

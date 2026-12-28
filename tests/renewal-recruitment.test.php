@@ -1,6 +1,6 @@
 <?php
 require __DIR__.'/support/renewal.php';check(is_file(__DIR__.'/../includes/WorkPresenter.php'),'Work presenter required');require __DIR__.'/../includes/WorkPresenter.php';
-$p=['status'=>'published','recruitment_status'=>'open','recruitment_mode'=>'rolling','deadline_at'=>null,'application_url'=>'https://zealot-survey.vercel.app/RJXag60aMfMT'];
+$p=['status'=>'published','recruitment_status'=>'open','recruitment_mode'=>'rolling','deadline_at'=>null,'application_url'=>'https://zealot-survey.vercel.app/8x5klrQj6Qw8'];
 foreach(['2026-10-16','2030-01-01'] as $t) check(programAcceptsApplications($p,new DateTimeImmutable($t)),'rolling remains open');
 check(!programAcceptsApplications(array_replace($p,['recruitment_status'=>'closed'])),'explicit closure');
 check(!programAcceptsApplications(array_replace($p,['status'=>'draft'])),'draft hidden');
