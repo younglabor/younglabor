@@ -2,9 +2,18 @@
 
 class ContentUploadException extends RuntimeException {}
 
+/** 공개 이미지의 JPEG 변환 실패 (변환 기능 없음, 한도 초과, 손상된 원본) */
+class ContentJpegException extends RuntimeException {}
+
 class ContentStorage
 {
     public const GALLERY_MAX_PIXELS = 20000000;
+    /** JPEG 변환 한도: 저장 이미지는 긴 변 1600px 이하(최대 256만 화소)라 여유를 둔 값. GD 메모리 약 32MB */
+    public const JPEG_MAX_PIXELS = 4000000;
+    /** 인스타그램이 받는 최대 크기 */
+    public const JPEG_MAX_BYTES = 8388608;
+    /** 바꾸면 pathForJpeg()의 이름도 함께 바뀌어 옛 캐시를 쓰지 않는다 */
+    private const JPEG_QUALITY = 95;
     protected string $root;
     protected string $staging;
     private $uploadMover;
@@ -308,6 +317,8 @@ class ContentStorage
                 $path = $this->root . DIRECTORY_SEPARATOR . $name;
                 if (is_file($path) && !@unlink($path)) $removed = false;
             }
+            $jpegPath = $this->pathForJpeg($storageName);
+            if ($jpegPath !== null && is_file($jpegPath) && !@unlink($jpegPath)) $removed = false;
             return $removed;
         } finally {
             $this->releaseStorageLock($lock);
@@ -366,6 +377,86 @@ class ContentStorage
             if ($temporary !== '' && is_file($temporary)) @unlink($temporary);
             $this->releaseStorageLock($lock);
         }
+    }
+
+    /** JPEG 사본 자리: 축소본과 같은 저장소(문서 루트 밖)에 이미지마다 하나 */
+    public function pathForJpeg(string $storageName): ?string
+    {
+        if (!preg_match('/^[a-f0-9]{64}$/', $storageName)) return null;
+        return $this->root . DIRECTORY_SEPARATOR . hash('sha256', $storageName . ':jpeg-q' . self::JPEG_QUALITY);
+    }
+
+    /**
+     * 저장 이미지를 같은 크기의 JPEG로 돌려준다. 공개 여부는 부르는 쪽이 먼저 확인한다.
+     * 사본이 있으면 그것을, 없으면 변환해 저장한다. 잠금·저장에 실패해도 변환한 내용은 돌려준다.
+     */
+    public function jpegContents(string $storageName): string
+    {
+        $source = $this->pathFor($storageName);
+        $cache = $this->pathForJpeg($storageName);
+        if ($source === null || $cache === null) throw new ContentJpegException('Invalid storage name.');
+        $lock = $this->acquireStorageLock($storageName);
+        try {
+            $cached = is_file($cache) ? @file_get_contents($cache) : false;
+            // 앞뒤 표식이 온전한 사본만 쓴다. 깨졌으면 다시 만든다
+            if ($cached !== false && substr($cached, 0, 3) === "\xFF\xD8\xFF" && substr($cached, -2) === "\xFF\xD9") {
+                return $cached;
+            }
+            $jpeg = $this->encodeJpeg($source);
+            if ($lock !== false) $this->cacheJpeg($jpeg, $cache);
+            return $jpeg;
+        } finally {
+            if ($lock !== false) $this->releaseStorageLock($lock);
+        }
+    }
+
+    private function cacheJpeg(string $jpeg, string $destination): void
+    {
+        $temporary = $this->staging . DIRECTORY_SEPARATOR . bin2hex(random_bytes(32));
+        $stored = @file_put_contents($temporary, $jpeg) === strlen($jpeg);
+        if ($stored) {
+            @chmod($temporary, 0600);
+            $stored = @rename($temporary, $destination);
+        }
+        if (!$stored) {
+            if (is_file($temporary)) @unlink($temporary);
+            error_log('JPEG copy could not be cached');
+        }
+    }
+
+    private function encodeJpeg(string $source): string
+    {
+        $info = @getimagesize($source);
+        if ($info === false || $info[0] < 1 || $info[1] < 1) throw new ContentJpegException('Unreadable image.');
+        [$width, $height] = $info;
+        // 이미 알맞은 JPEG(RGB)면 다시 압축하지 않는다
+        if ($info[2] === IMAGETYPE_JPEG && ($info['channels'] ?? 0) === 3 && filesize($source) <= self::JPEG_MAX_BYTES) {
+            $original = @file_get_contents($source);
+            if ($original === false) throw new ContentJpegException('Unreadable image.');
+            return $original;
+        }
+        if ($width * $height > self::JPEG_MAX_PIXELS) throw new ContentJpegException('Image has too many pixels.');
+        $decoder = [IMAGETYPE_JPEG => 'imagecreatefromjpeg', IMAGETYPE_PNG => 'imagecreatefrompng', IMAGETYPE_WEBP => 'imagecreatefromwebp'][$info[2]] ?? null;
+        if ($decoder === null || !function_exists($decoder) || !function_exists('imagejpeg')) {
+            throw new ContentJpegException('Image conversion is unavailable.');
+        }
+        $image = @$decoder($source);
+        if ($image === false) throw new ContentJpegException('Image could not be decoded.');
+        $canvas = imagecreatetruecolor($width, $height);
+        if ($canvas === false) throw new ContentJpegException('Canvas could not be created.');
+        // JPEG에는 투명이 없으므로 흰 바탕에 합친다. 프로필이 없는 JPEG는 sRGB로 읽힌다
+        imagefilledrectangle($canvas, 0, 0, $width, $height, imagecolorallocate($canvas, 255, 255, 255));
+        imagealphablending($canvas, true);
+        $copied = imagecopy($canvas, $image, 0, 0, 0, 0, $width, $height);
+        imagedestroy($image);
+        ob_start();
+        $encoded = $copied && @imagejpeg($canvas, null, self::JPEG_QUALITY);
+        $jpeg = (string)ob_get_clean();
+        imagedestroy($canvas);
+        if (!$encoded || $jpeg === '' || strlen($jpeg) > self::JPEG_MAX_BYTES) {
+            throw new ContentJpegException('Image could not be encoded.');
+        }
+        return $jpeg;
     }
 
     private function acquireStorageLock(string $storageName)

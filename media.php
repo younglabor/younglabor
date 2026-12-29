@@ -5,6 +5,14 @@ require_once __DIR__ . '/includes/ContentRepository.php';
 require_once __DIR__ . '/includes/ContentStorage.php';
 require_once __DIR__ . '/includes/FileResponder.php';
 
+// ?format=jpg: 같은 이미지를 원본 크기의 JPEG로 (인스타그램 게시용). 다른 값·배열·w와 함께 쓴 요청은 400
+$wantsJpeg = array_key_exists('format', $_GET);
+if ($wantsJpeg && ($_GET['format'] !== 'jpg' || array_key_exists('w', $_GET))) {
+    http_response_code(400);
+    header('Cache-Control: no-store');
+    exit;
+}
+
 $id = filter_var($_GET['id'] ?? null, FILTER_VALIDATE_INT, ['options'=>['min_range'=>1]]);
 try {
     if ($id === false || $id === null) throw new RuntimeException('not found');
@@ -14,6 +22,11 @@ try {
     if ($file === null) throw new RuntimeException('not found');
     $storage = new ContentStorage(contentStoragePath());
     $path = $storage->pathFor((string)$file['storage_name']);
+    if ($wantsJpeg) {
+        if ($path === null || !is_file($path)) throw new RuntimeException('not found');
+        sendJpegContents($storage->jpegContents((string)$file['storage_name']));
+        exit;
+    }
     $isVariant = false;
     $variantWidth = filter_var($_GET['w'] ?? null, FILTER_VALIDATE_INT);
     if (in_array($variantWidth, [480, 960], true) && (int)$file['width'] > $variantWidth) {
@@ -25,6 +38,10 @@ try {
     }
     if ($path === null || !is_file($path)) throw new RuntimeException('not found');
     streamContentFile($file, $path, false, $isVariant);
+} catch (ContentJpegException $error) {
+    error_log('JPEG conversion failed: ' . $error->getMessage());
+    http_response_code(500);
+    header('Cache-Control: no-store');
 } catch (Throwable $error) {
     http_response_code(404);
 }
