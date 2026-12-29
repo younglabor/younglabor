@@ -139,6 +139,26 @@ function streamContentFile(array $file, string $absolutePath, bool $attachment, 
     fclose($handle);
 }
 
+/**
+ * 공개 이미지의 JPEG 사본을 보낸다. 글이 비공개로 바뀌면 바로 막히도록 공유 캐시에는 남기지 않고
+ * 브라우저도 매번 다시 확인하게 한다(바뀌지 않았으면 304).
+ */
+function sendJpegContents(string $jpeg): void
+{
+    $etag = '"' . hash('sha256', $jpeg) . '"';
+    header('ETag: ' . $etag);
+    header('X-Content-Type-Options: nosniff');
+    header('Cache-Control: private, no-cache');
+    if (fileResponderEtagMatches((string)($_SERVER['HTTP_IF_NONE_MATCH'] ?? ''), $etag)) {
+        http_response_code(304);
+        return;
+    }
+    header('Content-Type: image/jpeg');
+    header('Content-Length: ' . strlen($jpeg));
+    if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'HEAD') return;
+    echo $jpeg;
+}
+
 function fileResponderEtagMatches(string $header, string $etag): bool
 {
     foreach (explode(',', $header) as $candidate) {
