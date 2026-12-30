@@ -112,6 +112,9 @@ a:focus-visible, button:focus-visible, input:focus-visible, select:focus-visible
 .content-reading { max-width: 860px; }
 .detail-cover { aspect-ratio: 16/9; overflow: hidden; margin-bottom: 2.5rem; }
 .plain-content p { margin-bottom: 1.5rem; font-size: 1.0625rem; line-height: 1.85; }
+.body-list { margin-bottom: 1.5rem; padding-left: 1.25rem; font-size: 1.0625rem; line-height: 1.85; }
+.body-list li + li { margin-top: .75rem; }
+.plain-content p a, .body-list a { overflow-wrap: anywhere; }
 .resource-action { margin-top: 2rem; padding-top: 2rem; border-top: var(--hairline); }
 @media (max-width: 900px) { .content-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 @media (max-width: 600px) { .content-grid { grid-template-columns: 1fr; } }
